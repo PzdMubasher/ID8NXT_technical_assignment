@@ -1,0 +1,26 @@
+name: field_notes
+description: Offline first visit logging for field agents.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  flutter_bloc: ^8.1.6
+  equatable: ^2.0.7
+  floor: ^1.5.0
+  sqflite: ^2.4.2+1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  floor_generator: ^1.5.0
+  build_runner: ^2.4.13
+
+flutter:
+  uses-material-design: true
