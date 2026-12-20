@@ -1,5 +1,13 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../domain/entities/visit.dart';
 import '../cubit/visits_cubit.dart';
@@ -19,7 +27,10 @@ class _NewVisitPageState extends State<NewVisitPage> {
   final _formKey = GlobalKey<FormState>();
   final _shopController = TextEditingController();
   final _noteController = TextEditingController();
+  final _imagePicker = ImagePicker();
   VisitOutcome _outcome = VisitOutcome.sale;
+  String? _photoPath;
+  bool _isPickingPhoto = false;
 
   @override
   void dispose() {
@@ -80,7 +91,7 @@ class _NewVisitPageState extends State<NewVisitPage> {
                                   color: _ink)),
                           const SizedBox(height: 9),
                           const Text(
-                              'Your visit is saved on this device, with or without signal.',
+                              'Your visit is saved on this device, with or without internet.',
                               style: TextStyle(
                                   color: _muted, height: 1.4, fontSize: 14)),
                           const SizedBox(height: 24),
@@ -141,6 +152,79 @@ class _NewVisitPageState extends State<NewVisitPage> {
                                             decoration: _inputDecoration(
                                                 'Anything to remember about this visit?',
                                                 Icons.edit_note_rounded)),
+                                        const SizedBox(height: 20),
+                                        const _FieldLabel('SHOP FRONT PHOTO'),
+                                        const SizedBox(height: 9),
+                                        if (_photoPath == null)
+                                          Row(children: [
+                                            Expanded(
+                                              child: OutlinedButton.icon(
+                                                onPressed: _isPickingPhoto
+                                                    ? null
+                                                    : () => _pickPhoto(
+                                                        ImageSource.camera),
+                                                icon: const Icon(
+                                                    Icons.camera_alt_outlined),
+                                                label: const Text('Capture'),
+                                                style: _photoButtonStyle(),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: OutlinedButton.icon(
+                                                onPressed: _isPickingPhoto
+                                                    ? null
+                                                    : () => _pickPhoto(
+                                                        ImageSource.gallery),
+                                                icon: const Icon(Icons
+                                                    .photo_library_outlined),
+                                                label: const Text('Choose'),
+                                                style: _photoButtonStyle(),
+                                              ),
+                                            ),
+                                          ])
+                                        else
+                                          Container(
+                                            padding: const EdgeInsets.all(8),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF7F8FD),
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                              border: Border.all(
+                                                  color:
+                                                      const Color(0xFFE6E8F2)),
+                                            ),
+                                            child: Row(children: [
+                                              ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(11),
+                                                child: Image.file(
+                                                  File(_photoPath!),
+                                                  width: 76,
+                                                  height: 68,
+                                                  fit: BoxFit.cover,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 11),
+                                              const Expanded(
+                                                child: Text(
+                                                  'Shop photo attached',
+                                                  style: TextStyle(
+                                                      color: _ink,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      fontSize: 12),
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip: 'Remove photo',
+                                                onPressed: _removePhoto,
+                                                icon: const Icon(
+                                                    Icons.close_rounded,
+                                                    color: _muted),
+                                              ),
+                                            ]),
+                                          ),
                                       ]))),
                           const SizedBox(height: 16),
                           Container(
@@ -157,7 +241,7 @@ class _NewVisitPageState extends State<NewVisitPage> {
                                 SizedBox(width: 9),
                                 Expanded(
                                     child: Text(
-                                        'Saved locally first. Syncs when a connection is available.',
+                                        'Saved locally first. Syncs when the internet is available.',
                                         style: TextStyle(
                                             color: Color(0xFF387B67),
                                             fontSize: 12,
@@ -219,8 +303,89 @@ class _NewVisitPageState extends State<NewVisitPage> {
     await context.read<VisitsCubit>().addVisit(
         shopName: _shopController.text,
         outcome: _outcome,
-        note: _noteController.text);
+        note: _noteController.text,
+        photoPath: _photoPath);
   }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    setState(() => _isPickingPhoto = true);
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: source,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 75,
+      );
+      if (picked == null) return;
+
+      final compressedPhoto =
+          await compute(_compressPhotoForFirestore, await picked.readAsBytes());
+      final supportDirectory = await getApplicationSupportDirectory();
+      final photoDirectory =
+          Directory(p.join(supportDirectory.path, 'visit_photos'));
+      await photoDirectory.create(recursive: true);
+      final storedPhoto = await File(p.join(
+        photoDirectory.path,
+        'shop_${DateTime.now().microsecondsSinceEpoch}.jpg',
+      )).writeAsBytes(compressedPhoto, flush: true);
+
+      if (!mounted) return;
+      final previousPath = _photoPath;
+      setState(() => _photoPath = storedPhoto.path);
+      if (previousPath != null) {
+        final previousPhoto = File(previousPath);
+        if (await previousPhoto.exists()) await previousPhoto.delete();
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Could not attach this photo. Please try again.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _isPickingPhoto = false);
+    }
+  }
+
+  Future<void> _removePhoto() async {
+    final photoPath = _photoPath;
+    setState(() => _photoPath = null);
+    if (photoPath == null) return;
+    final photo = File(photoPath);
+    if (await photo.exists()) await photo.delete();
+  }
+}
+
+ButtonStyle _photoButtonStyle() => OutlinedButton.styleFrom(
+      foregroundColor: _purple,
+      side: BorderSide(color: _purple.withValues(alpha: .25)),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+    );
+
+Uint8List _compressPhotoForFirestore(Uint8List originalBytes) {
+  final decoded = img.decodeImage(originalBytes);
+  if (decoded == null) throw const FormatException('Unsupported image file.');
+
+  final longestEdge = math.max(decoded.width, decoded.height);
+  final scale = longestEdge > 1280 ? 1280 / longestEdge : 1.0;
+  var resized = img.copyResize(
+    decoded,
+    width: math.max(1, (decoded.width * scale).round()),
+    height: math.max(1, (decoded.height * scale).round()),
+  );
+
+  for (final quality in const [72, 62, 52, 42, 32, 22, 15]) {
+    final jpeg = Uint8List.fromList(img.encodeJpg(resized, quality: quality));
+    if (jpeg.length <= maxSyncedPhotoBytes) return jpeg;
+    resized = img.copyResize(
+      resized,
+      width: math.max(1, (resized.width * .8).round()),
+      height: math.max(1, (resized.height * .8).round()),
+    );
+  }
+  throw StateError('Could not compress this photo small enough to sync.');
 }
 
 class _FieldLabel extends StatelessWidget {

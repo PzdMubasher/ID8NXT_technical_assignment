@@ -10,9 +10,13 @@ class SyncPendingVisits {
   Future<void> call() async {
     final queued = await _repository.unsyncedVisits();
     for (final visit in queued) {
-      final synced = await _gateway.send(visit);
-      await _repository.setSyncStatus(
-          visit.id, synced ? SyncStatus.synced : SyncStatus.failed);
+      try {
+        final synced = await _gateway.send(visit);
+        await _repository.setSyncStatus(
+            visit.id, synced ? SyncStatus.synced : SyncStatus.failed);
+      } catch (_) {
+        await _repository.setSyncStatus(visit.id, SyncStatus.failed);
+      }
     }
   }
 }

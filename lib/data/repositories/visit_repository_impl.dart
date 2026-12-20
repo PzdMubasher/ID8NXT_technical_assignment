@@ -16,12 +16,14 @@ class VisitRepositoryImpl implements VisitRepository {
   Future<int> addVisit(
           {required String shopName,
           required VisitOutcome outcome,
-          required String note}) =>
+          required String note,
+          String? photoPath}) =>
       _dao.insertVisit(VisitRecord(
         shopName: shopName.trim(),
         outcome: outcome.name,
         note: note.trim(),
         visitedAtMillis: DateTime.now().millisecondsSinceEpoch,
+        photoPath: photoPath,
       ));
 
   @override

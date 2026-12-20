@@ -4,6 +4,8 @@ enum SyncStatus { pending, synced, failed }
 
 enum VisitOutcome { sale, followUp, noOrder }
 
+const int maxSyncedPhotoBytes = 480 * 1024;
+
 class Visit extends Equatable {
   const Visit({
     required this.id,
@@ -12,6 +14,7 @@ class Visit extends Equatable {
     required this.note,
     required this.visitedAt,
     required this.syncStatus,
+    this.photoPath,
   });
 
   final int id;
@@ -20,8 +23,9 @@ class Visit extends Equatable {
   final String note;
   final DateTime visitedAt;
   final SyncStatus syncStatus;
+  final String? photoPath;
 
   @override
   List<Object?> get props =>
-      [id, shopName, outcome, note, visitedAt, syncStatus];
+      [id, shopName, outcome, note, visitedAt, syncStatus, photoPath];
 }

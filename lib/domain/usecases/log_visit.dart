@@ -8,6 +8,11 @@ class LogVisit {
   Future<int> call(
           {required String shopName,
           required VisitOutcome outcome,
-          required String note}) =>
-      _repository.addVisit(shopName: shopName, outcome: outcome, note: note);
+          required String note,
+          String? photoPath}) =>
+      _repository.addVisit(
+          shopName: shopName,
+          outcome: outcome,
+          note: note,
+          photoPath: photoPath);
 }

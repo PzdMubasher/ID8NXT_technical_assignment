@@ -5,7 +5,8 @@ abstract interface class VisitRepository {
   Future<int> addVisit(
       {required String shopName,
       required VisitOutcome outcome,
-      required String note});
+      required String note,
+      String? photoPath});
   Future<List<Visit>> unsyncedVisits();
   Future<void> setSyncStatus(int id, SyncStatus status);
 }

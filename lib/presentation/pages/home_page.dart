@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -69,16 +70,15 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         floatingActionButton: _tab == 0
-            ? FloatingActionButton.extended(
+            ? FloatingActionButton(
                 onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                         builder: (_) => const NewVisitPage())),
                 backgroundColor: _purple,
                 foregroundColor: Colors.white,
                 elevation: 8,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Log a visit',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                tooltip: 'Log a visit',
+                child: const Icon(Icons.add_rounded),
               )
             : null,
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -291,65 +291,211 @@ class _VisitTile extends StatelessWidget {
       VisitOutcome.noOrder => 'No order'
     };
     final time = TimeOfDay.fromDateTime(visit.visitedAt).format(context);
-    return Container(
-        margin: const EdgeInsets.only(bottom: 11),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: .78),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withValues(alpha: .95)),
-            boxShadow: [
-              BoxShadow(
-                  color: const Color(0xFF414B77).withValues(alpha: .035),
-                  blurRadius: 14,
-                  offset: const Offset(0, 5))
-            ]),
-        child: Row(children: [
-          Container(
-              width: 43,
-              height: 43,
-              decoration: BoxDecoration(
-                  color: color.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(14)),
-              child: Icon(
-                  visit.outcome == VisitOutcome.sale
-                      ? Icons.shopping_bag_outlined
-                      : visit.outcome == VisitOutcome.followUp
-                          ? Icons.schedule_rounded
-                          : Icons.storefront_outlined,
-                  color: color)),
-          const SizedBox(width: 12),
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text(visit.shopName,
-                    style: const TextStyle(
-                        color: _ink,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Text('$outcome  ·  $time',
-                    style: const TextStyle(color: _muted, fontSize: 11)),
-                if (visit.note.isNotEmpty)
-                  Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(visit.note,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: _muted, fontSize: 11)))
-              ])),
-          const SizedBox(width: 8),
-          Icon(
-              synced
-                  ? Icons.check_circle_rounded
-                  : failed
-                      ? Icons.sync_problem_rounded
-                      : Icons.schedule_rounded,
-              size: 18,
-              color: color)
-        ]));
+    final outcomeIcon = visit.outcome == VisitOutcome.sale
+        ? Icons.shopping_bag_outlined
+        : visit.outcome == VisitOutcome.followUp
+            ? Icons.schedule_rounded
+            : Icons.storefront_outlined;
+    return InkWell(
+        onTap: () => _showVisitDetails(context, visit),
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+            margin: const EdgeInsets.only(bottom: 11),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .78),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white.withValues(alpha: .95)),
+                boxShadow: [
+                  BoxShadow(
+                      color: const Color(0xFF414B77).withValues(alpha: .035),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5))
+                ]),
+            child: Row(children: [
+              Container(
+                  width: 43,
+                  height: 43,
+                  decoration: BoxDecoration(
+                      color: color.withValues(alpha: .1),
+                      borderRadius: BorderRadius.circular(14)),
+                  child: visit.photoPath == null
+                      ? Icon(outcomeIcon, color: color)
+                      : ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.file(
+                            File(visit.photoPath!),
+                            width: 43,
+                            height: 43,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                Icon(outcomeIcon, color: color),
+                          ),
+                        )),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(visit.shopName,
+                        style: const TextStyle(
+                            color: _ink,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    Text('$outcome  ·  $time',
+                        style: const TextStyle(color: _muted, fontSize: 11)),
+                    if (visit.note.isNotEmpty)
+                      Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(visit.note,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  const TextStyle(color: _muted, fontSize: 11)))
+                  ])),
+              const SizedBox(width: 8),
+              Icon(
+                  synced
+                      ? Icons.check_circle_rounded
+                      : failed
+                          ? Icons.sync_problem_rounded
+                          : Icons.schedule_rounded,
+                  size: 18,
+                  color: color)
+            ])));
   }
+}
+
+Future<void> _showVisitDetails(BuildContext context, Visit visit) {
+  final outcome = switch (visit.outcome) {
+    VisitOutcome.sale => 'Order placed',
+    VisitOutcome.followUp => 'Follow up',
+    VisitOutcome.noOrder => 'No order',
+  };
+  final time = TimeOfDay.fromDateTime(visit.visitedAt).format(context);
+  final date =
+      MaterialLocalizations.of(context).formatFullDate(visit.visitedAt);
+  final isSynced = visit.syncStatus == SyncStatus.synced;
+  final hasFailed = visit.syncStatus == SyncStatus.failed;
+  final syncColor = isSynced
+      ? const Color(0xFF269D78)
+      : hasFailed
+          ? const Color(0xFFD47A36)
+          : _purple;
+  final syncLabel = isSynced
+      ? 'Synced'
+      : hasFailed
+          ? 'Sync failed'
+          : 'Waiting for internet';
+
+  return showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: Text(visit.shopName,
+          style: const TextStyle(
+              color: _ink, fontWeight: FontWeight.w800, fontSize: 20)),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (visit.photoPath != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.file(
+                  File(visit.photoPath!),
+                  width: double.infinity,
+                  height: 170,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    height: 90,
+                    alignment: Alignment.center,
+                    color: const Color(0xFFF2F3F8),
+                    child: const Text('Photo unavailable',
+                        style: TextStyle(color: _muted)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+            ],
+            _VisitDetail(label: 'OUTCOME', value: outcome),
+            const SizedBox(height: 13),
+            _VisitDetail(label: 'VISITED', value: '$date at $time'),
+            const SizedBox(height: 13),
+            const Text('NOTE',
+                style: TextStyle(
+                    color: _muted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1)),
+            const SizedBox(height: 5),
+            Text(
+              visit.note.isEmpty ? 'No note added.' : visit.note,
+              style: const TextStyle(color: _ink, height: 1.4, fontSize: 14),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              decoration: BoxDecoration(
+                color: syncColor.withValues(alpha: .09),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(
+                  isSynced
+                      ? Icons.cloud_done_rounded
+                      : hasFailed
+                          ? Icons.sync_problem_rounded
+                          : Icons.cloud_upload_rounded,
+                  color: syncColor,
+                  size: 17,
+                ),
+                const SizedBox(width: 7),
+                Text(syncLabel,
+                    style: TextStyle(
+                        color: syncColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700)),
+              ]),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _VisitDetail extends StatelessWidget {
+  const _VisitDetail({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: const TextStyle(
+                  color: _muted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.1)),
+          const SizedBox(height: 5),
+          Text(value,
+              style: const TextStyle(
+                  color: _ink, fontSize: 14, fontWeight: FontWeight.w600)),
+        ],
+      );
 }
 
 class _EmptyVisits extends StatelessWidget {
@@ -406,7 +552,7 @@ class _OverviewView extends StatelessWidget {
                 icon: Icons.cloud_done_outlined,
                 color: const Color(0xFF269D78)),
             _Metric(
-                label: 'Waiting for signal',
+                label: 'Waiting for internet',
                 value: '${state.queuedCount}',
                 icon: Icons.cloud_upload_outlined,
                 color: const Color(0xFFE49A43))

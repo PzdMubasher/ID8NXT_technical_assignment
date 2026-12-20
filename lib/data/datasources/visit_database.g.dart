@@ -80,7 +80,7 @@ class _$VisitDatabase extends VisitDatabase {
     Callback? callback,
   ]) async {
     final databaseOptions = sqflite.OpenDatabaseOptions(
-      version: 1,
+      version: 2,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
         await callback?.onConfigure?.call(database);
@@ -96,7 +96,7 @@ class _$VisitDatabase extends VisitDatabase {
       },
       onCreate: (database, version) async {
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `VisitRecord` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `shopName` TEXT NOT NULL, `outcome` TEXT NOT NULL, `note` TEXT NOT NULL, `visitedAtMillis` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL)');
+            'CREATE TABLE IF NOT EXISTS `VisitRecord` (`id` INTEGER PRIMARY KEY AUTOINCREMENT, `shopName` TEXT NOT NULL, `outcome` TEXT NOT NULL, `note` TEXT NOT NULL, `visitedAtMillis` INTEGER NOT NULL, `syncStatus` TEXT NOT NULL, `photoPath` TEXT)');
 
         await callback?.onCreate?.call(database, version);
       },
@@ -124,7 +124,8 @@ class _$VisitDao extends VisitDao {
                   'outcome': item.outcome,
                   'note': item.note,
                   'visitedAtMillis': item.visitedAtMillis,
-                  'syncStatus': item.syncStatus
+                  'syncStatus': item.syncStatus,
+                  'photoPath': item.photoPath
                 },
             changeListener);
 
@@ -141,12 +142,13 @@ class _$VisitDao extends VisitDao {
     return _queryAdapter.queryListStream(
         'SELECT * FROM VisitRecord WHERE date(visitedAtMillis / 1000, \'unixepoch\', \'localtime\') = date(\'now\', \'localtime\') ORDER BY visitedAtMillis DESC',
         mapper: (Map<String, Object?> row) => VisitRecord(
-            id: row['id'] as int,
+            id: row['id'] as int?,
             shopName: row['shopName'] as String,
             outcome: row['outcome'] as String,
             note: row['note'] as String,
             visitedAtMillis: row['visitedAtMillis'] as int,
-            syncStatus: row['syncStatus'] as String),
+            syncStatus: row['syncStatus'] as String,
+            photoPath: row['photoPath'] as String?),
         queryableName: 'VisitRecord',
         isView: false);
   }
@@ -156,12 +158,13 @@ class _$VisitDao extends VisitDao {
     return _queryAdapter.queryList(
         'SELECT * FROM VisitRecord WHERE syncStatus != \'synced\' ORDER BY visitedAtMillis ASC',
         mapper: (Map<String, Object?> row) => VisitRecord(
-            id: row['id'] as int,
+            id: row['id'] as int?,
             shopName: row['shopName'] as String,
             outcome: row['outcome'] as String,
             note: row['note'] as String,
             visitedAtMillis: row['visitedAtMillis'] as int,
-            syncStatus: row['syncStatus'] as String));
+            syncStatus: row['syncStatus'] as String,
+            photoPath: row['photoPath'] as String?));
   }
 
   @override
