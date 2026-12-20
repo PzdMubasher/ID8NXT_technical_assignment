@@ -388,6 +388,7 @@ Future<void> _showVisitDetails(BuildContext context, Visit visit) {
       : hasFailed
           ? 'Sync failed'
           : 'Waiting for internet';
+  final dialogContentWidth = MediaQuery.sizeOf(context).width * .68;
 
   return showDialog<void>(
     context: context,
@@ -398,71 +399,77 @@ Future<void> _showVisitDetails(BuildContext context, Visit visit) {
       title: Text(visit.shopName,
           style: const TextStyle(
               color: _ink, fontWeight: FontWeight.w800, fontSize: 20)),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (visit.photoPath != null) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.file(
-                  File(visit.photoPath!),
-                  width: double.infinity,
-                  height: 170,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    height: 90,
-                    alignment: Alignment.center,
-                    color: const Color(0xFFF2F3F8),
-                    child: const Text('Photo unavailable',
-                        style: TextStyle(color: _muted)),
+      content: SizedBox(
+        // AlertDialog measures its content intrinsically. A finite width keeps
+        // the optional photo from introducing an unbounded layout constraint.
+        width: dialogContentWidth,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (visit.photoPath != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.file(
+                    File(visit.photoPath!),
+                    width: double.infinity,
+                    height: 170,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      height: 90,
+                      alignment: Alignment.center,
+                      color: const Color(0xFFF2F3F8),
+                      child: const Text('Photo unavailable',
+                          style: TextStyle(color: _muted)),
+                    ),
                   ),
                 ),
+                const SizedBox(height: 18),
+              ],
+              _VisitDetail(label: 'OUTCOME', value: outcome),
+              const SizedBox(height: 13),
+              _VisitDetail(label: 'VISITED', value: '$date at $time'),
+              const SizedBox(height: 13),
+              const Text('NOTE',
+                  style: TextStyle(
+                      color: _muted,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1)),
+              const SizedBox(height: 5),
+              Text(
+                visit.note.isEmpty ? 'No note added.' : visit.note,
+                style: const TextStyle(color: _ink, height: 1.4, fontSize: 14),
               ),
               const SizedBox(height: 18),
-            ],
-            _VisitDetail(label: 'OUTCOME', value: outcome),
-            const SizedBox(height: 13),
-            _VisitDetail(label: 'VISITED', value: '$date at $time'),
-            const SizedBox(height: 13),
-            const Text('NOTE',
-                style: TextStyle(
-                    color: _muted,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.1)),
-            const SizedBox(height: 5),
-            Text(
-              visit.note.isEmpty ? 'No note added.' : visit.note,
-              style: const TextStyle(color: _ink, height: 1.4, fontSize: 14),
-            ),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-              decoration: BoxDecoration(
-                color: syncColor.withValues(alpha: .09),
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(
-                  isSynced
-                      ? Icons.cloud_done_rounded
-                      : hasFailed
-                          ? Icons.sync_problem_rounded
-                          : Icons.cloud_upload_rounded,
-                  color: syncColor,
-                  size: 17,
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                decoration: BoxDecoration(
+                  color: syncColor.withValues(alpha: .09),
+                  borderRadius: BorderRadius.circular(13),
                 ),
-                const SizedBox(width: 7),
-                Text(syncLabel,
-                    style: TextStyle(
-                        color: syncColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700)),
-              ]),
-            ),
-          ],
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(
+                    isSynced
+                        ? Icons.cloud_done_rounded
+                        : hasFailed
+                            ? Icons.sync_problem_rounded
+                            : Icons.cloud_upload_rounded,
+                    color: syncColor,
+                    size: 17,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(syncLabel,
+                      style: TextStyle(
+                          color: syncColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            ],
+          ),
         ),
       ),
       actions: [
